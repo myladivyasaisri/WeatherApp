@@ -12,4 +12,4 @@ A simple weather application built using HTML, CSS, and JavaScript.
 https://myladivyasaisri.github.io/WeatherApp/
 
 ## Author
-Divya
+MylavDivya Sai Sri
