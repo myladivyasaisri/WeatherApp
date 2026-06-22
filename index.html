@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weather App</title>
+
+<style>
+body {
+  margin: 0;
+  font-family: Arial;
+  color: white;
+}
+
+/* 🌄 BEST Mountain + Lake Background */
+.bg {
+  position: fixed;
+  width: 100%;
+  height: 100%;
+  background:
+    linear-gradient(to top, rgba(0,0,0,0.6), rgba(0,0,0,0.2)),
+    url("https://images.unsplash.com/photo-1469474968028-56623f02e42e");
+  background-size: cover;
+  background-position: center;
+  z-index: -1;
+}
+
+/* Layout */
+.container {
+  max-width: 900px;
+  margin: auto;
+  padding: 20px;
+}
+
+.search {
+  display: flex;
+  gap: 10px;
+}
+
+input {
+  flex: 1;
+  padding: 12px;
+  border-radius: 10px;
+  border: none;
+}
+
+button {
+  padding: 12px 20px;
+  border: none;
+  border-radius: 10px;
+  background: #00b4ff;
+  color: white;
+  cursor: pointer;
+}
+
+/* Glass cards */
+.card {
+  margin-top: 20px;
+  padding: 20px;
+  border-radius: 15px;
+  background: rgba(255,255,255,0.15);
+  backdrop-filter: blur(10px);
+}
+
+.days, .hours {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  margin-top: 10px;
+}
+
+.day, .hour {
+  min-width: 90px;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.2);
+  text-align: center;
+  cursor: pointer;
+}
+</style>
+</head>
+
+<body>
+
+<div class="bg"></div>
+
+<div class="container">
+
+<h1>🌤️ Weather App</h1>
+
+<div class="search">
+  <input id="place" placeholder="Enter city or village name">
+  <button onclick="getWeather()">Search</button>
+</div>
+
+<div class="card" id="current">
+  <h2>Enter place name</h2>
+</div>
+
+<div class="card">
+  <h3>📅 7 Day Forecast</h3>
+  <div class="days" id="days"></div>
+</div>
+
+<div class="card">
+  <h3>⏱️ Hourly Forecast</h3>
+  <div class="hours" id="hours"></div>
+</div>
+
+</div>
+
+<script>
+
+let weatherData;
+
+/* 🌍 GET WEATHER */
+async function getWeather() {
+
+  const place = document.getElementById("place").value.trim();
+
+  if (!place) return alert("Enter place name");
+
+  const geo = await fetch(
+    `https://nominatim.openstreetmap.org/search?format=json&q=${place}`
+  );
+
+  const data = await geo.json();
+
+  if (!data.length) {
+    document.getElementById("current").innerHTML =
+      "<h2>❌ Place not found</h2>";
+    return;
+  }
+
+  const lat = data[0].lat;
+  const lon = data[0].lon;
+  const name = data[0].display_name.split(",")[0];
+
+  const res = await fetch(
+    `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max&hourly=temperature_2m,relative_humidity_2m,weathercode&timezone=auto`
+  );
+
+  weatherData = await res.json();
+
+  showCurrent(name);
+  showDays();
+  showHours(0);
+}
+
+/* 🌤️ EMOJI LOGIC */
+function getEmoji(code, temp){
+  if (code === 0) return "☀️ Sunny";
+  if (code <= 3) return "⛅ Cloudy";
+  if (code <= 67) return "🌧️ Rain";
+  if (temp >= 30) return "🔥 Hot";
+  return "🌥️ Cool";
+}
+
+/* 📍 CURRENT */
+function showCurrent(name){
+
+  const temp = weatherData.daily.temperature_2m_max[0];
+  const humidity = weatherData.hourly.relative_humidity_2m[0];
+  const code = weatherData.hourly.weathercode[0];
+
+  document.getElementById("current").innerHTML = `
+    <h2>📍 ${name}</h2>
+    <h1>${temp}°C</h1>
+    <p>${getEmoji(code,temp)}</p>
+    <p>💧 Humidity: ${humidity}%</p>
+  `;
+}
+
+/* 📅 WEEKDAYS */
+function showDays(){
+
+  const daysDiv = document.getElementById("days");
+  daysDiv.innerHTML = "";
+
+  const week = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+
+  weatherData.daily.time.forEach((d,i)=>{
+
+    let day = week[new Date(d).getDay()];
+    let temp = weatherData.daily.temperature_2m_max[i];
+
+    let emoji = temp >= 30 ? "☀️" : temp >= 20 ? "⛅" : "🌥️";
+
+    let div = document.createElement("div");
+    div.className="day";
+
+    div.innerHTML = `
+      ${emoji} ${day}<br>
+      ${temp}°C
+    `;
+
+    div.onclick = ()=>showHours(i);
+    daysDiv.appendChild(div);
+  });
+}
+
+/* ⏱️ HOURLY (2 HRS + AM/PM + EMOJI) */
+function showHours(dayIndex){
+
+  const hoursDiv = document.getElementById("hours");
+  hoursDiv.innerHTML = "";
+
+  const start = dayIndex * 24;
+
+  for(let i=start;i<start+24;i+=2){
+
+    const temp = weatherData.hourly.temperature_2m[i];
+    const code = weatherData.hourly.weathercode[i];
+
+    let dt = new Date(weatherData.hourly.time[i]);
+    let hour = dt.getHours();
+
+    let ampm = hour >= 12 ? "PM" : "AM";
+    hour = hour % 12;
+    hour = hour ? hour : 12;
+
+    let emoji = getEmoji(code,temp);
+
+    let div = document.createElement("div");
+    div.className="hour";
+
+    div.innerHTML = `
+      ${emoji}<br>
+      ${hour} ${ampm}<br>
+      ${temp}°C
+    `;
+
+    hoursDiv.appendChild(div);
+  }
+}
+
+</script>
+
+</body>
+</html>
